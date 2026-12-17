@@ -1,0 +1,47 @@
+# TheHive 5 pour la démonstration de l'intégration SOC (alerte transmise depuis la plateforme).
+# ATTENTION : vérifiez les versions d'images et les options dans la documentation StrangeBee avant de lancer.
+# Prévoir environ 4 Go de mémoire libre. Lancer :  docker compose -f infra/docker-compose.thehive.yml up -d
+services:
+  cassandra:
+    image: cassandra:4.1
+    restart: unless-stopped
+    environment:
+      CASSANDRA_CLUSTER_NAME: TheHive
+      MAX_HEAP_SIZE: 1G
+      HEAP_NEWSIZE: 256M
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+
+  elasticsearch:
+    image: elasticsearch:7.17.22
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  thehive:
+    image: strangebee/thehive:5.4
+    restart: unless-stopped
+    depends_on:
+      - cassandra
+      - elasticsearch
+    ports:
+      - "9000:9000"
+    environment:
+      JVM_OPTS: "-Xms512m -Xmx1024m"
+    command:
+      - --secret
+      - "${THEHIVE_SECRET:-change-me-with-a-long-random-value}"
+      - --cql-hostnames
+      - cassandra
+      - --index-backend
+      - elasticsearch
+      - --es-hostnames
+      - elasticsearch
+
+volumes:
+  cassandra_data:
+  es_data:
